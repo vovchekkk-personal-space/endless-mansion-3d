@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Бесконечный Особняк 3D — VIDAA TV</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #07050c;
+    color: #f8fafc;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+  .stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #07050c;
+  }
+  #glCanvas, #fxCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #fxCanvas {
+    pointer-events: none;
+  }
+  .sanity-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.72);
+    transition: box-shadow 0.22s ease;
+  }
+  .sanity-vignette.mad {
+    box-shadow: inset 0 0 160px rgba(185, 28, 28, 0.65);
+  }
+  .sanity-vignette.frost {
+    box-shadow: inset 0 0 150px rgba(125, 211, 252, 0.45);
+  }
+  .jumpscare-flash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(220, 38, 38, 0.35), rgba(0, 0, 0, 0.92));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(44px, 7vw, 96px);
+    font-weight: 900;
+    color: #ef4444;
+    letter-spacing: 0.12em;
+    opacity: 0;
+    transition: opacity 0.08s ease;
+  }
+  .jumpscare-flash.visible {
+    opacity: 1;
+  }
+  .crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    border: 2px solid rgba(248, 250, 252, 0.65);
+    pointer-events: none;
+  }
+  .prompt-pill {
+    position: absolute;
+    top: 56%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 18px;
+    border-radius: 12px;
+    background: rgba(9, 7, 16, 0.88);
+    border: 2px solid #facc15;
+    color: #fef08a;
+    font-size: clamp(15px, 1.45vw, 21px);
+    font-weight: 800;
+    display: none;
+    pointer-events: none;
+  }
+  .prompt-pill.visible {
+    display: block;
+  }
+  .hud {
+    position: absolute;
+    top: 2vh;
+    left: 2.5vw;
+    right: 2.5vw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5vw;
+    padding: 1.1vh 2vw;
+    background: rgba(9, 7, 16, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    pointer-events: none;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .title {
+    font-size: clamp(18px, 1.9vw, 28px);
+    font-weight: 900;
+    color: #e2c07d;
+    letter-spacing: 0.03em;
+  }
+  .rule-pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: clamp(12px, 1.1vw, 15px);
+    font-weight: 700;
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+  }
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 2vw;
+    font-size: clamp(15px, 1.55vw, 23px);
+    font-weight: 700;
+  }
+  .stat span {
+    color: #94a3b8;
+    margin-right: 6px;
+    font-size: 0.82em;
+    font-weight: 500;
+  }
+  .stat strong {
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+  }
+  .hearts {
+    color: #ef4444;
+    letter-spacing: 3px;
+  }
+  .left-panel {
+    position: absolute;
+    top: 11.2vh;
+    left: 2.5vw;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    pointer-events: none;
+  }
+  .meter-card {
+    min-width: 245px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: rgba(9, 7, 16, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .m-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: clamp(12px, 1.15vw, 16px);
+    font-weight: 700;
+    margin-bottom: 5px;
+    color: #e2e8f0;
+  }
+  .m-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .m-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    transition: width 0.1s linear;
+  }
+  .m-fill.sanity {
+    background: linear-gradient(90deg, #dc2626, #a855f7, #38bdf8);
+  }
+  .m-fill.torch {
+    background: linear-gradient(90deg, #f97316, #facc15);
+  }
+  .right-panel {
+    position: absolute;
+    top: 11.2vh;
+    right: 2.5vw;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .status-chip {
+    padding: 8px 16px;
+    border-radius: 12px;
+    background: rgba(9, 7, 16, 0.88);
+    border: 2px solid #e2c07d;
+    font-size: clamp(14px, 1.35vw, 20px);
+    font-weight: 800;
+    color: #f8fafc;
+    opacity: 0;
+    transition: opacity 0.16s ease;
+  }
+  .status-chip.visible {
+    opacity: 1;
+  }
+  .hunt-alert {
+    padding: 9px 16px;
+    border-radius: 12px;
+    background: rgba(153, 27, 27, 0.92);
+    border: 2px solid #fca5a5;
+    color: #fff;
+    font-size: clamp(14px, 1.4vw, 20px);
+    font-weight: 900;
+    display: none;
+  }
+  .hunt-alert.visible {
+    display: block;
+  }
+  .music-btn {
+    position: absolute;
+    bottom: 6.2vh;
+    right: 2.5vw;
+    padding: 8px 14px;
+    border-radius: 12px;
+    background: rgba(9, 7, 16, 0.84);
+    border: 1px solid rgba(226, 192, 125, 0.4);
+    color: #e2c07d;
+    font-size: clamp(13px, 1.2vw, 16px);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hint {
+    position: absolute;
+    bottom: 1.4vh;
+    left: 2vw;
+    right: 2vw;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: clamp(12px, 1.15vw, 17px);
+    color: #cbd5e1;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+    pointer-events: none;
+  }
+  .hint b {
+    color: #e2c07d;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(6, 4, 12, 0.88);
+    text-align: center;
+    padding: 3vh 4vw;
+    transition: opacity 0.2s ease;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .overlay h1 {
+    font-size: clamp(32px, 4.2vw, 58px);
+    font-weight: 900;
+    margin-bottom: 1.2vh;
+    color: #e2c07d;
+  }
+  .overlay.gameover h1 {
+    color: #ef4444;
+  }
+  .overlay.victory h1 {
+    color: #4ade80;
+  }
+  .overlay p {
+    font-size: clamp(15px, 1.7vw, 22px);
+    color: #e2e8f0;
+    max-width: 840px;
+    line-height: 1.45;
+    margin-bottom: 2.2vh;
+  }
+  .rules-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(180px, 250px));
+    gap: 12px;
+    margin-bottom: 2.5vh;
+  }
+  .rule-box {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(24, 18, 38, 0.88);
+    border: 1px solid rgba(226, 192, 125, 0.25);
+    text-align: left;
+  }
+  .rule-box strong {
+    display: block;
+    font-size: clamp(14px, 1.3vw, 18px);
+    color: #facc15;
+    margin-bottom: 3px;
+  }
+  .rule-box span {
+    font-size: clamp(12px, 1.1vw, 15px);
+    color: #cbd5e1;
+  }
+  .btn-row {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .cta {
+    padding: 1.4vh 3vw;
+    border-radius: 14px;
+    border: 2px solid transparent;
+    font-size: clamp(17px, 1.8vw, 24px);
+    font-weight: 800;
+    cursor: pointer;
+    background: #e2c07d;
+    color: #09060e;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .cta.secondary {
+    background: rgba(24, 18, 38, 0.94);
+    color: #f8fafc;
+    border-color: rgba(148, 163, 184, 0.45);
+  }
+  .cta.focused, .cta:focus {
+    outline: none;
+    transform: scale(1.06);
+    border-color: #ef4444;
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.32);
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <canvas id="glCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+  <div class="sanity-vignette" id="vignette"></div>
+  <div class="jumpscare-flash" id="jumpscareFlash">НЕ ОБОРАЧИВАЙСЯ</div>
+  <div class="crosshair"></div>
+  <div class="prompt-pill" id="promptPill">[OK] Зажечь свечу</div>
+
+  <div class="hud">
+    <div class="brand">
+      <div class="title">БЕСКОНЕЧНЫЙ ОСОБНЯК 3D</div>
+      <div class="rule-pill" id="rulePill">АНОМАЛИЯ? ИДИ НАЗАД!</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>ЭТАЖ</span><strong id="floorVal">0 / 8</strong></div>
+      <div class="stat"><span>КЛЮЧИ</span><strong id="keysVal">0 / 4</strong></div>
+      <div class="hearts" id="heartsVal">♥♥♥</div>
+    </div>
+  </div>
+
+  <div class="left-panel">
+    <div class="meter-card">
+      <div class="m-head"><span>РАССУДОК</span><span id="sanityPct">100%</span></div>
+      <div class="m-bar"><div class="m-fill sanity" id="sanityBar"></div></div>
+    </div>
+    <div class="meter-card">
+      <div class="m-head"><span>ФОНАРИК (2 / F)</span><span id="torchState">ВКЛ</span></div>
+      <div class="m-bar"><div class="m-fill torch" id="torchBar"></div></div>
+    </div>
+    <div class="meter-card">
+      <div class="m-head"><span>ПОЗА (▼)</span><span id="poseState">СТОИТ</span></div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="status-chip" id="statusChip">ЭТАЖ 1</div>
+    <div class="hunt-alert" id="huntAlert">ШАГИ ХОЗЯИНА! ПРИГНИСЬ (▼) И ВЫКЛЮЧИ СВЕТ (2)!</div>
+  </div>
+
+  <button class="music-btn" id="musicBtn" type="button">9 · ЗВУК: ВКЛ</button>
+
+  <div class="hint">
+    <span><b>▲</b> Идти</span>
+    <span><b>◀ ▶</b> Поворот</span>
+    <span><b>OK / 1</b> Действие / Дверь</span>
+    <span><b>▼</b> Пригнуться</span>
+    <span><b>2 / F</b> Фонарик</span>
+    <span><b>3 / R</b> Разворот 180°</span>
+    <span><b>Назад</b> Пауза</span>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <h1 id="overlayTitle">БЕСКОНЕЧНЫЙ ОСОБНЯК 3D</h1>
+    <p id="overlayDesc">Особняк постоянно перестраивается за твоей спиной. Осматривай каждую комнату с фонариком: если всё обычно — иди в переднюю дверь; если заметил аномалию — развернись и выйди назад! Собери 4 ключа и дойди до 8-го этажа.</p>
+    <div class="rules-grid" id="rulesGrid">
+      <div class="rule-box"><strong>Правило петли (Backrooms)</strong><span>Нет аномалий — дверь ВПЕРЁД. Есть аномалия — уходи в дверь НАЗАД!</span></div>
+      <div class="rule-box"><strong>Признаки аномалий</strong><span>Парящая мебель, красные глаза на картинах, безумные часы, тень Хозяина</span></div>
+      <div class="rule-box"><strong>Рассудок и свечи</strong><span>В темноте рассудок падает; зажигай свечи (OK) чтобы вернуть ясность</span></div>
+      <div class="rule-box"><strong>Охота Хозяина</strong><span>Замигал свет и слышны шаги — пригнись (▼) за столом и выключи фонарь (2)</span></div>
+      <div class="rule-box"><strong>Тайные шкафы и ключи</strong><span>Ищи светящиеся ключи и потайные шкафы (OK) для выхода с 8 этажа</span></div>
+      <div class="rule-box"><strong>Управление с пульта</strong><span>▲ шаг, ◀▶ обзор, OK действие, ▼ присесть, 3 разворот на 180°</span></div>
+    </div>
+    <div class="btn-row">
+      <button class="cta focused" id="btnPlay" type="button">ВОЙТИ В ОСОБНЯК</button>
+      <button class="cta secondary" id="btnEndless" type="button">БЕСКОНЕЧНАЯ ПЕТЛЯ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var glCanvas = document.getElementById("glCanvas");
+  var fxCanvas = document.getElementById("fxCanvas");
+  var fx = fxCanvas.getContext("2d");
+  var vignette = document.getElementById("vignette");
+  var jumpscareFlash = document.getElementById("jumpscareFlash");
+  var promptPill = document.getElementById("promptPill");
+  var floorVal = document.getElementById("floorVal");
+  var keysVal = document.getElementById("keysVal");
+  var heartsVal = document.getElementById("heartsVal");
+  var sanityPct = document.getElementById("sanityPct");
+  var sanityBar = document.getElementById("sanityBar");
+  var torchState = document.getElementById("torchState");
+  var torchBar = document.getElementById("torchBar");
+  var poseState = document.getElementById("poseState");
+  var statusChip = document.getElementById("statusChip");
+  var huntAlert = document.getElementById("huntAlert");
+  var musicBtn = document.getElementById("musicBtn");
+  var overlay = document.getElementById("overlay");
+  var overlayTitle = document.getElementById("overlayTitle");
+  var overlayDesc = document.getElementById("overlayDesc");
+  var rulesGrid = document.getElementById("rulesGrid");
+  var btnPlay = document.getElementById("btnPlay");
+  var btnEndless = document.getElementById("btnEndless");
+
+  var gl = null;
+  var program = null;
+  var uMvpLoc = null;
+  var uMvLoc = null;
+  var uModelLoc = null;
+  var uColorLoc = null;
+  var uEmissiveLoc = null;
+  var uTorchOnLoc = null;
+  var uFlickerLoc = null;
+  var uFogColorLoc = null;
+  var uMadLoc = null;
+  var cubeMesh = null;
+  var octMesh = null;
+
+  var state = "menu";
+  var endlessMode = false;
+  var focusBtn = 0;
+  var time = 0;
+
+  var GOAL_FLOOR = 8;
+  var NEED_KEYS = 4;
+
+  var audioCtx = null;
+  var musicMuted = false;
+  var droneOsc = null;
+  var droneGain = null;
+  var tickTimer = 0;
+
+  var player = {
+    x: 0,
+    z: 6.5,
+    yaw: 0,
+    crouch: false,
+    torchOn: true,
+    torchBattery: 100,
+    sanity: 100,
+    hearts: 3,
+    floor: 0,
+    keysFound: 0,
+    invuln: 0,
+    turnTarget: null
+  };
+
+  var room = null;
+  var keysPressed = {};
+  var activeInteract = null;
+  var statusTimer = 0;
+
+  var hunt = {
+    active: false,
+    warning: 0,
+    timer: 0,
+    x: 0,
+    z: -8
+  };
+  var frostTimer = 0;
+  var jumpscareTimer = 0;
+  var halluTimer = 0;
+  var halluPos = { x: 0, z: -4 };
+
+  function showStatus(txt, col) {
+    statusChip.textContent = txt;
+    statusChip.style.borderColor = col || "#e2c07d";
+    statusChip.classList.add("visible");
+    statusTimer = 1.6;
+  }
+
+  function ensureAudio() {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(function () {});
+    }
+    if (audioCtx && !droneOsc) {
+      droneOsc = audioCtx.createOscillator();
+      droneGain = audioCtx.createGain();
+      droneOsc.type = "sine";
+      droneOsc.frequency.value = 46;
+      droneGain.gain.value = 0;
+      droneOsc.connect(droneGain);
+      droneGain.connect(audioCtx.destination);
+      droneOsc.start();
+    }
+  }
+
+  function playTone(freq, dur, type, vol, endFreq) {
+    if (musicMuted || !audioCtx) return;
+    var now = audioCtx.currentTime;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + dur);
+    gain.gain.setValueAtTime(vol || 0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+
+  function toggleMusic() {
+    musicMuted = !musicMuted;
+    musicBtn.textContent = musicMuted ? "9 · ЗВУК: ВЫКЛ" : "9 · ЗВУК: ВКЛ";
+    musicBtn.style.color = musicMuted ? "#94a3b8" : "#e2c07d";
+    if (droneGain && musicMuted) droneGain.gain.value = 0;
+  }
+
+  function initGL() {
+    gl = glCanvas.getContext("webgl", { antialias: true, alpha: false });
+    if (!gl) return;
+
+    var vsSrc = [
+      "attribute vec3 aPos;",
+      "attribute vec3 aNorm;",
+      "uniform mat4 uMvp;",
+      "uniform mat4 uMv;",
+      "uniform mat4 uModel;",
+      "varying vec3 vNorm;",
+      "varying vec3 vViewPos;",
+      "void main(){",
+      "  vNorm = normalize(mat3(uMv) * aNorm);",
+      "  vec4 vp = uMv * vec4(aPos, 1.0);",
+      "  vViewPos = vp.xyz;",
+      "  gl_Position = uMvp * vec4(aPos, 1.0);",
+      "}"
+    ].join("\n");
+
+    var fsSrc = [
+      "precision mediump float;",
+      "uniform vec3 uColor;",
+      "uniform vec3 uEmissive;",
+      "uniform float uTorchOn;",
+      "uniform float uFlicker;",
+      "uniform vec3 uFogColor;",
+      "uniform float uMad;",
+      "varying vec3 vNorm;",
+      "varying vec3 vViewPos;",
+      "void main(){",
+      "  float dist = length(vViewPos);",
+      "  vec3 dirToCam = normalize(-vViewPos);",
+      "  float spot = max(0.0, dot(dirToCam, vec3(0.0, 0.0, 1.0)));",
+      "  float beam = pow(spot, 4.0) * (1.0 / (1.0 + 0.018 * dist * dist));",
+      "  float diff = max(dot(normalize(vNorm), dirToCam), 0.25);",
+      "  float ambient = 0.36 * uFlicker;",
+      "  float light = ambient + uTorchOn * uFlicker * beam * 1.45 * diff;",
+      "  vec3 lit = uColor * light + uEmissive;",
+      "  float fog = clamp((dist - 8.0) / 18.0, 0.0, 1.0);",
+      "  vec3 col = mix(lit, uFogColor, fog);",
+      "  col.r += uMad * 0.14;",
+      "  gl_FragColor = vec4(col, 1.0);",
+      "}"
+    ].join("\n");
+
+    function compile(type, src) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    }
+
+    program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(program);
+    gl.useProgram(program);
+
+    uMvpLoc = gl.getUniformLocation(program, "uMvp");
+    uMvLoc = gl.getUniformLocation(program, "uMv");
+    uModelLoc = gl.getUniformLocation(program, "uModel");
+    uColorLoc = gl.getUniformLocation(program, "uColor");
+    uEmissiveLoc = gl.getUniformLocation(program, "uEmissive");
+    uTorchOnLoc = gl.getUniformLocation(program, "uTorchOn");
+    uFlickerLoc = gl.getUniformLocation(program, "uFlicker");
+    uFogColorLoc = gl.getUniformLocation(program, "uFogColor");
+    uMadLoc = gl.getUniformLocation(program, "uMad");
+
+    cubeMesh = makeCubeMesh();
+    octMesh = makeOctMesh();
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0.03, 0.02, 0.05, 1.0);
+  }
+
+  function createMesh(positions, normals) {
+    var posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+
+    var normBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+
+    return { posBuf: posBuf, normBuf: normBuf, count: positions.length / 3 };
+  }
+
+  function makeCubeMesh() {
+    var p = [];
+    var n = [];
+    var faces = [
+      [[0,0,1],  [-0.5,-0.5,0.5], [0.5,-0.5,0.5], [0.5,0.5,0.5], [-0.5,0.5,0.5]],
+      [[0,0,-1], [0.5,-0.5,-0.5], [-0.5,-0.5,-0.5], [-0.5,0.5,-0.5], [0.5,0.5,-0.5]],
+      [[1,0,0],  [0.5,-0.5,0.5], [0.5,-0.5,-0.5], [0.5,0.5,-0.5], [0.5,0.5,0.5]],
+      [[-1,0,0], [-0.5,-0.5,-0.5], [-0.5,-0.5,0.5], [-0.5,0.5,0.5], [-0.5,0.5,-0.5]],
+      [[0,1,0],  [-0.5,0.5,0.5], [0.5,0.5,0.5], [0.5,0.5,-0.5], [-0.5,0.5,-0.5]],
+      [[0,-1,0], [-0.5,-0.5,-0.5], [0.5,-0.5,-0.5], [0.5,-0.5,0.5], [-0.5,-0.5,0.5]]
+    ];
+    for (var i = 0; i < faces.length; i++) {
+      var f = faces[i];
+      var nm = f[0];
+      var idx = [1, 2, 3, 1, 3, 4];
+      for (var k = 0; k < idx.length; k++) {
+        p.push(f[idx[k]][0], f[idx[k]][1], f[idx[k]][2]);
+        n.push(nm[0], nm[1], nm[2]);
+      }
+    }
+    return createMesh(p, n);
+  }
+
+  function makeOctMesh() {
+    var p = [];
+    var n = [];
+    var top = [0, 0.55, 0];
+    var bot = [0, -0.55, 0];
+    var ring = [[0.5,0,0], [0,0,0.5], [-0.5,0,0], [0,0,-0.5]];
+    function addTri(a, b, c) {
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      var vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var nx = uy * vz - uz * vy;
+      var ny = uz * vx - ux * vz;
+      var nz = ux * vy - uy * vx;
+      var len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      p.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+      n.push(nx,ny,nz, nx,ny,nz, nx,ny,nz);
+    }
+    for (var i = 0; i < 4; i++) {
+      var a = ring[i];
+      var b = ring[(i + 1) % 4];
+      addTri(top, b, a);
+      addTri(bot, a, b);
+    }
+    return createMesh(p, n);
+  }
+
+  function mulMat4(a, b) {
+    var out = new Float32Array(16);
+    for (var c = 0; c < 4; c++) {
+      for (var r = 0; r < 4; r++) {
+        out[c * 4 + r] =
+          a[r] * b[c * 4] +
+          a[4 + r] * b[c * 4 + 1] +
+          a[8 + r] * b[c * 4 + 2] +
+          a[12 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function perspectiveMat(fov, aspect, near, far) {
+    var f = 1 / Math.tan(fov / 2);
+    var nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function lookAtMat(eye, target, up) {
+    var zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    var zl = Math.hypot(zx, zy, zz) || 1;
+    zx /= zl; zy /= zl; zz /= zl;
+    var xx = up[1] * zz - up[2] * zy;
+    var xy = up[2] * zx - up[0] * zz;
+    var xz = up[0] * zy - up[1] * zx;
+    var xl = Math.hypot(xx, xy, xz) || 1;
+    xx /= xl; xy /= xl; xz /= xl;
+    var yx = zy * xz - zz * xy;
+    var yy = zz * xx - zx * xz;
+    var yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function modelMat(x, y, z, rx, ry, rz, sx, sy, sz) {
+    var cx = Math.cos(rx), sxr = Math.sin(rx);
+    var cy = Math.cos(ry), syr = Math.sin(ry);
+    var cz = Math.cos(rz), szr = Math.sin(rz);
+
+    var m00 = cy * cz * sx;
+    var m01 = (sxr * syr * cz + cx * szr) * sx;
+    var m02 = (-cx * syr * cz + sxr * szr) * sx;
+
+    var m10 = -cy * szr * sy;
+    var m11 = (-sxr * syr * szr + cx * cz) * sy;
+    var m12 = (cx * syr * szr + sxr * cz) * sy;
+
+    var m20 = syr * sz;
+    var m21 = -sxr * cy * sz;
+    var m22 = cx * cy * sz;
+
+    return new Float32Array([
+      m00, m01, m02, 0,
+      m10, m11, m12, 0,
+      m20, m21, m22, 0,
+      x, y, z, 1
+    ]);
+  }
+
+  function drawMesh(mesh, vp, view, x, y, z, rx, ry, rz, sx, sy, sz, col, em) {
+    if (!gl || !mesh) return;
+    var m = modelMat(x, y, z, rx, ry, rz, sx, sy, sz);
+    var mv = mulMat4(view, m);
+    var mvp = mulMat4(vp, m);
+
+    var posLoc = gl.getAttribLocation(program, "aPos");
+    var normLoc = gl.getAttribLocation(program, "aNorm");
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+    gl.enableVertexAttribArray(normLoc);
+    gl.vertexAttribPointer(normLoc, 3, gl.FLOAT, false, 0, 0);
+
+    gl.uniformMatrix4fv(uMvpLoc, false, mvp);
+    gl.uniformMatrix4fv(uMvLoc, false, mv);
+    gl.uniformMatrix4fv(uModelLoc, false, m);
+    gl.uniform3fv(uColorLoc, col);
+    gl.uniform3fv(uEmissiveLoc, em || [0, 0, 0]);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  }
+
+  function generateRoom(floorNum) {
+    var isHall = (floorNum % 2 === 1);
+    var halfW = isHall ? 3.8 : 6.2;
+    var halfD = isHall ? 10.5 : 8.5;
+    var hasAnomaly = floorNum > 0 && Math.random() < 0.52;
+    var anomalies = ["eyes", "float", "blood", "shadow"];
+    var anomalyType = hasAnomaly ? anomalies[Math.floor(Math.random() * anomalies.length)] : "none";
+
+    var candleX = (Math.random() < 0.5 ? -1 : 1) * (halfW - 1.5);
+    var candleZ = (Math.random() - 0.5) * 4.5;
+
+    var hasKey = (floorNum > 0 && player.keysFound < NEED_KEYS && Math.random() < 0.65);
+    var keyX = -candleX * 0.7;
+    var keyZ = -2.2 + (Math.random() - 0.5) * 3.5;
+
+    var hasSecret = floorNum >= 1 && Math.random() < 0.45;
+    var secretOpen = false;
+    var hasMannequin = floorNum >= 1 && Math.random() < 0.72;
+
+    return {
+      halfW: halfW,
+      halfD: halfD,
+      isHall: isHall,
+      hasAnomaly: hasAnomaly,
+      anomalyType: anomalyType,
+      candle: { x: candleX, z: candleZ, lit: false },
+      keyObj: hasKey ? { x: keyX, z: keyZ, taken: false } : null,
+      secret: hasSecret ? { x: halfW - 0.4, z: 0.0, open: secretOpen } : null,
+      mannequin: hasMannequin ? { x: (Math.random() - 0.5) * 3.0, z: -halfD + 3.2, tilt: 0 } : null,
+      shiftedBehind: false
+    };
+  }
+
+  function resetGame(isEndless) {
+    endlessMode = Boolean(isEndless);
+    player.x = 0;
+    player.z = 6.2;
+    player.yaw = 0;
+    player.crouch = false;
+    player.torchOn = true;
+    player.torchBattery = 100;
+    player.sanity = 100;
+    player.hearts = 3;
+    player.floor = 0;
+    player.keysFound = 0;
+    player.invuln = 0;
+    player.turnTarget = null;
+
+    hunt.active = false;
+    hunt.warning = 0;
+    hunt.timer = 0;
+
+    room = generateRoom(0);
+    state = "playing";
+    overlay.classList.add("hidden");
+    overlay.classList.remove("gameover", "victory");
+    showStatus("ЭТАЖ 0 · ОСМОТРИ ЗАЛ", "#e2c07d");
+    playTone(110, 0.35, "sine", 0.06, 65);
+  }
+
+  function enterNextFloor(usedBackDoor) {
+    var correct = (room.hasAnomaly && usedBackDoor) || (!room.hasAnomaly && !usedBackDoor);
+    if (correct) {
+      player.floor += 1;
+      if (!endlessMode && player.floor >= GOAL_FLOOR && player.keysFound >= NEED_KEYS) {
+        endGame(true);
+        return;
+      }
+      if (!endlessMode && player.floor >= GOAL_FLOOR && player.keysFound < NEED_KEYS) {
+        showStatus("НУЖНО ЕЩЁ КЛЮЧЕЙ (" + player.keysFound + "/" + NEED_KEYS + ")!", "#facc15");
+      } else {
+        showStatus("ВЕРНО! ЭТАЖ " + player.floor, "#4ade80");
+      }
+      playTone(440, 0.18, "triangle", 0.06, 660);
+    } else {
+      player.floor = 0;
+      player.sanity = Math.max(15, player.sanity - 22);
+      showStatus("ПЕТЛЯ! СБРОС НА ЭТАЖ 0!", "#ef4444");
+      playTone(130, 0.35, "sawtooth", 0.08, 52);
+    }
+    room = generateRoom(player.floor);
+    player.x = 0;
+    player.z = room.halfD - 2.0;
+    player.yaw = 0;
+  }
+
+  function interact() {
+    if (state !== "playing" || !activeInteract) return;
+    if (activeInteract.type === "candle") {
+      room.candle.lit = true;
+      player.sanity = Math.min(100, player.sanity + 30);
+      player.torchBattery = Math.min(100, player.torchBattery + 25);
+      showStatus("СВЕЧА ЗАЖЖЕНА (+РАССУДОК)", "#facc15");
+      playTone(520, 0.16, "triangle", 0.06, 780);
+    } else if (activeInteract.type === "key") {
+      room.keyObj.taken = true;
+      player.keysFound += 1;
+      showStatus("НАЙДЕН КЛЮЧ (" + player.keysFound + "/" + NEED_KEYS + ")!", "#facc15");
+      playTone(660, 0.2, "triangle", 0.07, 990);
+      if (!endlessMode && player.floor >= GOAL_FLOOR && player.keysFound >= NEED_KEYS) {
+        endGame(true);
+      }
+    } else if (activeInteract.type === "secret") {
+      room.secret.open = true;
+      if (player.keysFound < NEED_KEYS) {
+        player.keysFound += 1;
+        showStatus("ТАЙНИК! +1 КЛЮЧ (" + player.keysFound + "/" + NEED_KEYS + ")", "#38bdf8");
+      } else {
+        player.floor += 1;
+        showStatus("ТАЙНЫЙ ХОД! +1 ЭТАЖ", "#38bdf8");
+      }
+      playTone(340, 0.25, "sine", 0.07, 680);
+    } else if (activeInteract.type === "front") {
+      enterNextFloor(false);
+    } else if (activeInteract.type === "back") {
+      enterNextFloor(true);
+    }
+  }
+
+  function endGame(victory) {
+    state = victory ? "victory" : "gameover";
+    overlay.classList.remove("hidden", "gameover", "victory");
+    overlay.classList.add(victory ? "victory" : "gameover");
+    rulesGrid.style.display = "none";
+    if (victory) {
+      overlayTitle.textContent = "ТЫ ВЫБРАЛСЯ ИЗ ОСОБНЯКА!";
+      overlayDesc.textContent = "Все 4 ключа собраны, петля разорвана на 8-м этаже! Остаток рассудка: " + Math.round(player.sanity) + "%.";
+      playTone(523, 0.2, "triangle", 0.08, 784);
+    } else {
+      overlayTitle.textContent = "ОСОБНЯК ПОГЛОТИЛ ТЕБЯ";
+      overlayDesc.textContent = "Хозяин дома настиг тебя на этаже " + player.floor + ". Попробуй прятаться и гасить фонарик вовремя.";
+      playTone(120, 0.4, "sawtooth", 0.09, 45);
+    }
+    btnPlay.textContent = "ИГРАТЬ СНОВА";
+    btnEndless.textContent = "БЕСКОНЕЧНАЯ ПЕТЛЯ";
+    focusBtn = 0;
+    syncButtons();
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      overlay.classList.remove("hidden", "gameover", "victory");
+      rulesGrid.style.display = "grid";
+      overlayTitle.textContent = "ПАУЗА";
+      overlayDesc.textContent = "Этаж " + player.floor + " · Ключи " + player.keysFound + "/" + NEED_KEYS;
+      btnPlay.textContent = "ПРОДОЛЖИТЬ";
+      btnEndless.textContent = "НАЧАТЬ ЗАНОВО";
+      focusBtn = 0;
+      syncButtons();
+    } else if (state === "paused") {
+      state = "playing";
+      overlay.classList.add("hidden");
+    }
+  }
+
+  function syncButtons() {
+    btnPlay.classList.toggle("focused", focusBtn === 0);
+    btnEndless.classList.toggle("focused", focusBtn === 1);
+  }
+
+  function update(dt) {
+    time += dt;
+    if (statusTimer > 0) {
+      statusTimer -= dt;
+      if (statusTimer <= 0) statusChip.classList.remove("visible");
+    }
+
+    if (state !== "playing") {
+      if (droneGain) droneGain.gain.value = 0;
+      return;
+    }
+
+    if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+
+    if (droneGain && !musicMuted) {
+      var droneVol = 0.02 + (1 - player.sanity / 100) * 0.035;
+      droneGain.gain.setTargetAtTime(droneVol, audioCtx.currentTime, 0.1);
+    }
+
+    tickTimer -= dt;
+    if (tickTimer <= 0) {
+      tickTimer = room.anomalyType === "blood" ? 0.38 : 1.0;
+      playTone(room.anomalyType === "blood" ? 190 : 120, 0.04, "square", 0.018);
+    }
+
+    if (player.turnTarget !== null) {
+      var diff = Math.atan2(Math.sin(player.turnTarget - player.yaw), Math.cos(player.turnTarget - player.yaw));
+      var step = diff * Math.min(1, dt * 10);
+      player.yaw += step;
+      if (Math.abs(diff) < 0.02) {
+        player.yaw = player.turnTarget;
+        player.turnTarget = null;
+      }
+    } else {
+      if (keysPressed.left) player.yaw += 2.25 * dt;
+      if (keysPressed.right) player.yaw -= 2.25 * dt;
+    }
+
+    if (keysPressed.up) {
+      var spd = player.crouch ? 2.4 : 4.6;
+      var nx = player.x - Math.sin(player.yaw) * spd * dt;
+      var nz = player.z - Math.cos(player.yaw) * spd * dt;
+      player.x = Math.max(-(room.halfW - 0.8), Math.min(room.halfW - 0.8, nx));
+      player.z = Math.max(-(room.halfD - 0.8), Math.min(room.halfD - 0.8, nz));
+    }
+
+    if (!room.shiftedBehind && player.z < -2.0 && Math.abs(Math.sin(player.yaw)) < 0.4) {
+      room.shiftedBehind = true;
+      if (Math.random() < 0.35) {
+        showStatus("ЧТО-ТО ПОМЕНЯЛОСЬ ПОЗАДИ...", "#c084fc");
+        playTone(95, 0.25, "sine", 0.04, 60);
+      }
+    }
+
+    if (player.torchOn) {
+      player.torchBattery = Math.max(0, player.torchBattery - dt * 1.4);
+      if (player.torchBattery <= 0) player.torchOn = false;
+    } else {
+      player.torchBattery = Math.min(100, player.torchBattery + dt * 3.5);
+    }
+
+    var sanityDrain = (!player.torchOn && !room.candle.lit) ? 3.8 : (room.hasAnomaly ? 1.4 : 0.4);
+    if (room.candle.lit) sanityDrain = -2.0;
+    player.sanity = Math.max(0, Math.min(100, player.sanity - sanityDrain * dt));
+
+    if (frostTimer > 0) frostTimer = Math.max(0, frostTimer - dt);
+    if (jumpscareTimer > 0) jumpscareTimer = Math.max(0, jumpscareTimer - dt);
+    if (halluTimer > 0) halluTimer = Math.max(0, halluTimer - dt);
+
+    if (frostTimer <= 0 && player.floor >= 1 && Math.random() < dt * 0.06) {
+      frostTimer = 5.5;
+      showStatus("ВНЕЗАПНЫЙ ХОЛОД... СТЕНЫ ШЕПЧУТ", "#7dd3fc");
+      playTone(220, 0.45, "sine", 0.035, 145);
+      playTone(310, 0.38, "triangle", 0.025, 190);
+    }
+
+    if (halluTimer <= 0 && player.sanity < 62 && Math.random() < dt * 0.14) {
+      halluTimer = 0.45;
+      halluPos.x = player.x - Math.sin(player.yaw) * 4.2;
+      halluPos.z = player.z - Math.cos(player.yaw) * 4.2;
+      playTone(620, 0.12, "sawtooth", 0.04, 180);
+    }
+
+    if (room.mannequin) {
+      var mq = room.mannequin;
+      var toMqX = mq.x - player.x;
+      var toMqZ = mq.z - player.z;
+      var mqDist = Math.hypot(toMqX, toMqZ) || 1;
+      var lookDot = ((-Math.sin(player.yaw)) * (toMqX / mqDist)) + ((-Math.cos(player.yaw)) * (toMqZ / mqDist));
+      var beingWatched = player.torchOn && lookDot > 0.48;
+      if (!beingWatched && mqDist > 1.35) {
+        mq.x -= (toMqX / mqDist) * 1.45 * dt;
+        mq.z -= (toMqZ / mqDist) * 1.45 * dt;
+        mq.tilt = Math.sin(time * 12) * 0.16;
+      } else if (mqDist <= 1.35 && player.invuln <= 0) {
+        player.hearts -= 1;
+        player.sanity = Math.max(0, player.sanity - 18);
+        player.invuln = 2.5;
+        jumpscareTimer = 0.42;
+        mq.z = -room.halfD + 2.5;
+        showStatus("ПЛАЧУЩИЙ МАНЕКЕН ДОГНАЛ ТЕБЯ!", "#ef4444");
+        playTone(140, 0.38, "sawtooth", 0.1, 780);
+        if (player.hearts <= 0) {
+          endGame(false);
+          return;
+        }
+      }
+    }
+
+    if (!hunt.active && hunt.warning <= 0 && player.floor >= 1 && Math.random() < dt * (player.sanity < 45 ? 0.16 : 0.055)) {
+      hunt.warning = 3.2;
+      playTone(85, 0.4, "sawtooth", 0.06, 55);
+    }
+    if (hunt.warning > 0) {
+      hunt.warning -= dt;
+      if (hunt.warning <= 0) {
+        hunt.active = true;
+        hunt.timer = 4.2;
+        hunt.x = (Math.random() < 0.5 ? -1 : 1) * (room.halfW - 1.4);
+        hunt.z = -room.halfD + 2.0;
+      }
+    }
+    if (hunt.active) {
+      hunt.timer -= dt;
+      hunt.z += 3.5 * dt;
+      if (!player.crouch && player.torchOn && player.invuln <= 0 && hunt.timer < 2.4) {
+        player.hearts -= 1;
+        player.sanity = Math.max(0, player.sanity - 20);
+        player.invuln = 2.0;
+        hunt.active = false;
+        showStatus("ХОЗЯИН ЗАМЕТИЛ ТЕБЯ!", "#ef4444");
+        playTone(110, 0.4, "sawtooth", 0.09, 45);
+        if (player.hearts <= 0) {
+          endGame(false);
+          return;
+        }
+      } else if (hunt.timer <= 0) {
+        hunt.active = false;
+        showStatus("ПРОШЁЛ МИМО...", "#4ade80");
+      }
+    }
+
+    activeInteract = null;
+    var fxDir = -Math.sin(player.yaw);
+    var fzDir = -Math.cos(player.yaw);
+
+    if (!room.candle.lit && Math.hypot(player.x - room.candle.x, player.z - room.candle.z) < 2.6) {
+      activeInteract = { type: "candle", text: "[OK] Зажечь свечу (+Рассудок)" };
+    } else if (room.keyObj && !room.keyObj.taken && Math.hypot(player.x - room.keyObj.x, player.z - room.keyObj.z) < 2.6) {
+      activeInteract = { type: "key", text: "[OK] Взять ключ (" + (player.keysFound + 1) + "/" + NEED_KEYS + ")" };
+    } else if (room.secret && !room.secret.open && Math.hypot(player.x - room.secret.x, player.z - room.secret.z) < 2.8) {
+      activeInteract = { type: "secret", text: "[OK] Отодвинуть тайный шкаф" };
+    } else if (Math.abs(player.x) < 2.4 && player.z < -(room.halfD - 2.6) && fzDir < -0.35) {
+      activeInteract = { type: "front", text: "[OK] Войти в дверь ВПЕРЁД" };
+    } else if (Math.abs(player.x) < 2.4 && player.z > (room.halfD - 2.6) && fzDir > 0.35) {
+      activeInteract = { type: "back", text: "[OK] Вернуться в дверь НАЗАД" };
+    }
+
+    promptPill.textContent = activeInteract ? activeInteract.text : "";
+    promptPill.classList.toggle("visible", Boolean(activeInteract));
+
+    updateHUD();
+  }
+
+  function updateHUD() {
+    floorVal.textContent = endlessMode ? String(player.floor) : (player.floor + " / " + GOAL_FLOOR);
+    keysVal.textContent = player.keysFound + " / " + NEED_KEYS;
+    heartsVal.textContent = "♥".repeat(Math.max(0, player.hearts)) + "♡".repeat(Math.max(0, 3 - player.hearts));
+    sanityPct.textContent = Math.round(player.sanity) + "%";
+    sanityBar.style.width = Math.round(player.sanity) + "%";
+    torchState.textContent = player.torchOn ? Math.round(player.torchBattery) + "%" : "ВЫКЛ";
+    torchBar.style.width = Math.round(player.torchBattery) + "%";
+    poseState.textContent = player.crouch ? "ПРИГНУЛСЯ" : "СТОИТ";
+    vignette.classList.toggle("mad", player.sanity < 40 || hunt.active || hunt.warning > 0);
+    vignette.classList.toggle("frost", frostTimer > 0 && player.sanity >= 40 && !hunt.active);
+    jumpscareFlash.classList.toggle("visible", jumpscareTimer > 0);
+    huntAlert.classList.toggle("visible", hunt.warning > 0 || hunt.active);
+  }
+
+  function render() {
+    if (!gl || !room) return;
+    var w = glCanvas.width;
+    var h = glCanvas.height;
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    var flicker = 1.0;
+    if (hunt.warning > 0 || hunt.active || room.anomalyType === "blood") {
+      flicker = Math.sin(time * 27) > -0.2 ? 0.95 : 0.28;
+    }
+    var mad = Math.max(0, (45 - player.sanity) / 45);
+    var fogCol = room.anomalyType === "blood" ? [0.1, 0.02, 0.03] : [0.03, 0.02, 0.05];
+
+    gl.uniform1f(uTorchOnLoc, player.torchOn ? 1.0 : 0.0);
+    gl.uniform1f(uFlickerLoc, flicker);
+    gl.uniform3fv(uFogColorLoc, fogCol);
+    gl.uniform1f(uMadLoc, mad);
+
+    var eyeY = player.crouch ? 0.92 : 1.72;
+    var bob = keysPressed.up ? Math.sin(time * 10) * 0.04 : 0;
+    var fov = 62 + mad * Math.sin(time * 2.5) * 6;
+    var proj = perspectiveMat(fov * Math.PI / 180, w / h, 0.15, 50);
+    var eye = [player.x, eyeY + bob, player.z];
+    var target = [player.x - Math.sin(player.yaw), eyeY + bob, player.z - Math.cos(player.yaw)];
+    var view = lookAtMat(eye, target, [0, 1, 0]);
+    var vp = mulMat4(proj, view);
+
+    var hw = room.halfW;
+    var hd = room.halfD;
+
+    drawMesh(cubeMesh, vp, view, 0, -0.1, 0, 0, 0, 0, hw * 2, 0.2, hd * 2, [0.22, 0.16, 0.12]);
+    drawMesh(cubeMesh, vp, view, 0, 0.01, 0, 0, 0, 0, 2.4, 0.03, hd * 1.85, [0.46, 0.1, 0.14]);
+    drawMesh(cubeMesh, vp, view, 0, 4.1, 0, 0, 0, 0, hw * 2, 0.2, hd * 2, [0.16, 0.13, 0.18]);
+    drawMesh(cubeMesh, vp, view, 0, 3.65, 0, 0, time * 0.4, 0, 1.2, 0.25, 1.2, [0.65, 0.52, 0.2], [0.25, 0.18, 0.05]);
+    drawMesh(cubeMesh, vp, view, -hw - 0.1, 2.0, 0, 0, 0, 0, 0.2, 4.0, hd * 2, [0.26, 0.2, 0.3]);
+    drawMesh(cubeMesh, vp, view, hw + 0.1, 2.0, 0, 0, 0, 0, 0.2, 4.0, hd * 2, [0.26, 0.2, 0.3]);
+    drawMesh(cubeMesh, vp, view, -hw + 0.04, 0.45, 0, 0, 0, 0, 0.08, 0.9, hd * 2, [0.16, 0.1, 0.08]);
+    drawMesh(cubeMesh, vp, view, hw - 0.04, 0.45, 0, 0, 0, 0, 0.08, 0.9, hd * 2, [0.16, 0.1, 0.08]);
+    drawMesh(cubeMesh, vp, view, 0, 2.0, -hd - 0.1, 0, 0, 0, hw * 2, 4.0, 0.2, [0.26, 0.2, 0.3]);
+    drawMesh(cubeMesh, vp, view, 0, 2.0, hd + 0.1, 0, 0, 0, hw * 2, 4.0, 0.2, [0.26, 0.2, 0.3]);
+
+    drawMesh(cubeMesh, vp, view, 0, 1.45, -hd + 0.04, 0, 0, 0, 2.1, 2.95, 0.14, [0.18, 0.11, 0.07]);
+    drawMesh(cubeMesh, vp, view, 0, 1.35, -hd + 0.09, 0, 0, 0, 1.6, 2.7, 0.14, [0.42, 0.25, 0.14]);
+    drawMesh(cubeMesh, vp, view, 0.58, 1.35, -hd + 0.19, 0, 0, 0, 0.16, 0.16, 0.16, [0.98, 0.85, 0.25], [0.55, 0.42, 0.08]);
+    drawMesh(cubeMesh, vp, view, 0, 1.45, hd - 0.04, 0, 0, 0, 2.1, 2.95, 0.14, [0.18, 0.11, 0.07]);
+    drawMesh(cubeMesh, vp, view, 0, 1.35, hd - 0.09, 0, 0, 0, 1.6, 2.7, 0.14, [0.34, 0.18, 0.14]);
+    drawMesh(cubeMesh, vp, view, -0.58, 1.35, hd - 0.19, 0, 0, 0, 0.16, 0.16, 0.16, [0.9, 0.25, 0.25], [0.5, 0.08, 0.08]);
+
+    var pRot = room.anomalyType === "eyes" ? Math.PI : 0;
+    drawMesh(cubeMesh, vp, view, -hw + 0.08, 2.2, -3.0, 0, 0, pRot, 0.08, 1.4, 1.0, [0.55, 0.42, 0.2]);
+    drawMesh(cubeMesh, vp, view, -hw + 0.1, 2.2, -3.0, 0, 0, pRot, 0.09, 1.1, 0.72, [0.18, 0.14, 0.2]);
+    if (room.anomalyType === "eyes") {
+      drawMesh(octMesh, vp, view, -hw + 0.14, 2.35, -3.12, 0, 0, 0, 0.12, 0.12, 0.12, [1, 0.1, 0.1], [0.9, 0.05, 0.05]);
+      drawMesh(octMesh, vp, view, -hw + 0.14, 2.35, -2.88, 0, 0, 0, 0.12, 0.12, 0.12, [1, 0.1, 0.1], [0.9, 0.05, 0.05]);
+    }
+
+    var floatY = room.anomalyType === "float" ? 1.1 + Math.sin(time * 2.2) * 0.35 : 0;
+    var floatR = room.anomalyType === "float" ? time * 0.8 : 0;
+    drawMesh(cubeMesh, vp, view, -1.8, 0.45 + floatY, 0.5, floatR, floatR, 0, 1.3, 0.9, 1.3, [0.35, 0.22, 0.14]);
+    drawMesh(cubeMesh, vp, view, 1.9, 0.45 + floatY, -2.4, -floatR, floatR, 0, 0.7, 0.9, 0.7, [0.42, 0.26, 0.16]);
+
+    var clockSpin = room.anomalyType === "blood" ? -time * 12 : time * 1.2;
+    drawMesh(cubeMesh, vp, view, -hw + 0.4, 1.4, 2.5, 0, 0, 0, 0.6, 2.8, 0.8, [0.28, 0.16, 0.1]);
+    drawMesh(octMesh, vp, view, -hw + 0.72, 2.1, 2.5, clockSpin, 0, 0, 0.1, 0.45, 0.45, [0.95, 0.88, 0.65], room.anomalyType === "blood" ? [0.6, 0.05, 0.05] : [0.2, 0.16, 0.08]);
+
+    drawMesh(cubeMesh, vp, view, room.candle.x, 0.45, room.candle.z, 0, 0, 0, 0.9, 0.9, 0.9, [0.32, 0.2, 0.12]);
+    drawMesh(cubeMesh, vp, view, room.candle.x, 1.05, room.candle.z, 0, 0, 0, 0.14, 0.32, 0.14, [0.95, 0.92, 0.82]);
+    if (room.candle.lit) {
+      drawMesh(octMesh, vp, view, room.candle.x, 1.32, room.candle.z, 0, time * 5, 0, 0.16, 0.26, 0.16, [1.0, 0.78, 0.15], [0.95, 0.55, 0.1]);
+    }
+
+    if (room.keyObj && !room.keyObj.taken) {
+      drawMesh(cubeMesh, vp, view, room.keyObj.x, 0.45, room.keyObj.z, 0, 0, 0, 0.7, 0.9, 0.7, [0.25, 0.16, 0.1]);
+      drawMesh(octMesh, vp, view, room.keyObj.x, 1.15 + Math.sin(time * 4) * 0.1, room.keyObj.z, 0, time * 3, 0, 0.34, 0.52, 0.34, [0.99, 0.84, 0.18], [0.65, 0.48, 0.05]);
+    }
+
+    if (room.secret) {
+      var szOff = room.secret.open ? 2.2 : 0;
+      drawMesh(cubeMesh, vp, view, room.secret.x - 0.25, 1.4, room.secret.z + szOff, 0, 0, 0, 0.6, 2.8, 2.2, [0.3, 0.18, 0.1], room.secret.open ? [0, 0, 0] : [0.08, 0.06, 0.14]);
+    }
+
+    if (room.anomalyType === "shadow") {
+      drawMesh(cubeMesh, vp, view, 1.8, 1.35, -hd + 2.2, 0, 0, 0, 0.65, 2.6, 0.45, [0.04, 0.03, 0.06]);
+      drawMesh(octMesh, vp, view, 1.65, 2.35, -hd + 2.45, 0, 0, 0, 0.1, 0.1, 0.1, [0.95, 0.95, 1.0], [0.9, 0.9, 1.0]);
+      drawMesh(octMesh, vp, view, 1.95, 2.35, -hd + 2.45, 0, 0, 0, 0.1, 0.1, 0.1, [0.95, 0.95, 1.0], [0.9, 0.9, 1.0]);
+    }
+
+    if (room.mannequin) {
+      var mq = room.mannequin;
+      drawMesh(cubeMesh, vp, view, mq.x, 0.9, mq.z, 0, 0, mq.tilt, 0.46, 1.35, 0.34, [0.78, 0.72, 0.65]);
+      drawMesh(octMesh, vp, view, mq.x, 1.78, mq.z, 0, 0, mq.tilt, 0.36, 0.42, 0.36, [0.85, 0.78, 0.7]);
+      drawMesh(cubeMesh, vp, view, mq.x - 0.08, 1.72, mq.z + 0.18, 0, 0, 0, 0.04, 0.22, 0.05, [0.1, 0.1, 0.14]);
+      drawMesh(cubeMesh, vp, view, mq.x + 0.08, 1.72, mq.z + 0.18, 0, 0, 0, 0.04, 0.22, 0.05, [0.1, 0.1, 0.14]);
+    }
+
+    if (halluTimer > 0) {
+      drawMesh(cubeMesh, vp, view, halluPos.x, 1.3, halluPos.z, 0, time * 4, 0, 0.55, 2.2, 0.35, [0.18, 0.02, 0.06], [0.55, 0.05, 0.12]);
+      drawMesh(octMesh, vp, view, halluPos.x - 0.12, 2.15, halluPos.z + 0.2, 0, 0, 0, 0.1, 0.1, 0.1, [1, 0.2, 0.2], [1, 0.15, 0.15]);
+      drawMesh(octMesh, vp, view, halluPos.x + 0.12, 2.15, halluPos.z + 0.2, 0, 0, 0, 0.1, 0.1, 0.1, [1, 0.2, 0.2], [1, 0.15, 0.15]);
+    }
+
+    if (hunt.active) {
+      drawMesh(cubeMesh, vp, view, hunt.x, 1.35, hunt.z, 0, 0, 0, 0.75, 2.7, 0.55, [0.08, 0.02, 0.04]);
+      drawMesh(octMesh, vp, view, hunt.x - 0.15, 2.4, hunt.z + 0.3, 0, 0, 0, 0.14, 0.14, 0.14, [1, 0.15, 0.15], [1, 0.1, 0.1]);
+      drawMesh(octMesh, vp, view, hunt.x + 0.15, 2.4, hunt.z + 0.3, 0, 0, 0, 0.14, 0.14, 0.14, [1, 0.15, 0.15], [1, 0.1, 0.1]);
+    }
+  }
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var cw = Math.max(320, Math.floor(window.innerWidth * dpr));
+    var ch = Math.max(240, Math.floor(window.innerHeight * dpr));
+    glCanvas.width = cw;
+    glCanvas.height = ch;
+    fxCanvas.width = cw;
+    fxCanvas.height = ch;
+    if (gl) gl.viewport(0, 0, cw, ch);
+  }
+
+  var lastTs = 0;
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    render();
+    window.requestAnimationFrame(loop);
+  }
+
+  document.addEventListener("keydown", function (e) {
+    var code = e.keyCode || e.which;
+    var key = e.key || "";
+
+    if (state !== "playing") {
+      if (key === "ArrowLeft" || key === "ArrowUp" || code === 37 || code === 38) {
+        e.preventDefault();
+        focusBtn = 0;
+        syncButtons();
+      } else if (key === "ArrowRight" || key === "ArrowDown" || code === 39 || code === 40) {
+        e.preventDefault();
+        focusBtn = 1;
+        syncButtons();
+      } else if (key === "Enter" || key === " " || code === 13 || code === 32 || code === 415) {
+        e.preventDefault();
+        ensureAudio();
+        if (state === "paused" && focusBtn === 0) {
+          togglePause();
+        } else {
+          resetGame(focusBtn === 1);
+        }
+      } else if ((key === "Backspace" || key === "Escape" || code === 8 || code === 27 || code === 461 || code === 10009) && state === "paused") {
+        e.preventDefault();
+        togglePause();
+      }
+      return;
+    }
+
+    ensureAudio();
+
+    if (key === "ArrowUp" || code === 38 || key === "w" || key === "W") {
+      e.preventDefault();
+      keysPressed.up = true;
+    } else if (key === "ArrowLeft" || code === 37 || key === "a" || key === "A") {
+      e.preventDefault();
+      keysPressed.left = true;
+    } else if (key === "ArrowRight" || code === 39 || key === "d" || key === "D") {
+      e.preventDefault();
+      keysPressed.right = true;
+    } else if (key === "ArrowDown" || code === 40 || key === "s" || key === "S") {
+      e.preventDefault();
+      if (!e.repeat) {
+        player.crouch = !player.crouch;
+        playTone(player.crouch ? 160 : 220, 0.08, "sine", 0.04);
+      }
+    } else if (key === "Enter" || key === " " || code === 13 || code === 32 || key === "1" || code === 49) {
+      e.preventDefault();
+      if (!e.repeat) interact();
+    } else if (key === "2" || code === 50 || key === "f" || key === "F") {
+      e.preventDefault();
+      if (!e.repeat) {
+        player.torchOn = !player.torchOn;
+        playTone(player.torchOn ? 520 : 320, 0.05, "square", 0.04);
+      }
+    } else if (key === "3" || code === 51 || key === "r" || key === "R") {
+      e.preventDefault();
+      if (!e.repeat) {
+        player.turnTarget = player.yaw + Math.PI;
+      }
+    } else if (key === "9" || code === 57 || key === "m" || key === "M") {
+      e.preventDefault();
+      toggleMusic();
+    } else if (key === "Backspace" || key === "Escape" || code === 8 || code === 27 || code === 461 || code === 10009 || code === 19) {
+      e.preventDefault();
+      togglePause();
+    }
+  });
+
+  document.addEventListener("keyup", function (e) {
+    var code = e.keyCode || e.which;
+    var key = e.key || "";
+    if (key === "ArrowUp" || code === 38 || key === "w" || key === "W") keysPressed.up = false;
+    else if (key === "ArrowLeft" || code === 37 || key === "a" || key === "A") keysPressed.left = false;
+    else if (key === "ArrowRight" || code === 39 || key === "d" || key === "D") keysPressed.right = false;
+  });
+
+  btnPlay.addEventListener("click", function () {
+    ensureAudio();
+    if (state === "paused") togglePause();
+    else resetGame(false);
+  });
+  btnEndless.addEventListener("click", function () {
+    ensureAudio();
+    resetGame(true);
+  });
+  musicBtn.addEventListener("click", function () {
+    ensureAudio();
+    toggleMusic();
+  });
+  window.addEventListener("resize", resize);
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+
+  initGL();
+  room = generateRoom(0);
+  resize();
+  updateHUD();
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
